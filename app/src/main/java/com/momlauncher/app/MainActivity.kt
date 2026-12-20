@@ -1132,12 +1132,72 @@ private fun MessagesScreen(
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
+    var selectedMessage by remember { mutableStateOf<SmsEntry?>(null) }
     val messages = remember(search) {
         loadSmsMessages(context).filter {
             search.isBlank() ||
                 it.address.contains(search, ignoreCase = true) ||
                 it.body.contains(search, ignoreCase = true)
         }
+    }
+
+    val currentMsg = selectedMessage
+    if (currentMsg != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = { selectedMessage = null },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp),
+                shape = RoundedCornerShape(0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+            ) {
+                Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(26.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Back to Messages", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                color = Color(0xFF121212),
+                border = BorderStroke(2.dp, Color.White),
+                shape = RoundedCornerShape(0.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        currentMsg.address,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        currentMsg.timeLabel,
+                        fontSize = 16.sp,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
+                    Text(
+                        currentMsg.body,
+                        fontSize = 22.sp,
+                        color = Color.White,
+                        lineHeight = 30.sp
+                    )
+                }
+            }
+        }
+        return
     }
 
     Column(
@@ -1181,11 +1241,7 @@ private fun MessagesScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("sms:${msg.address}"))
-                                )
-                            },
+                            .clickable { selectedMessage = msg },
                         color = Color(0xFF121212),
                         border = BorderStroke(1.5.dp, Color.White),
                         shape = RoundedCornerShape(0.dp)
@@ -1222,15 +1278,6 @@ private fun MessagesScreen(
                     }
                 }
             }
-        }
-
-        Button(
-            onClick = onOpenSms,
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            shape = RoundedCornerShape(0.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-        ) {
-            Text("Open System Messages", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
