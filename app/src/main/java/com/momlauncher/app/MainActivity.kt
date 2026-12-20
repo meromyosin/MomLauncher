@@ -1,28 +1,35 @@
 package com.momlauncher.app
 
 import android.Manifest
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -63,19 +71,32 @@ private data class HomeTile(
     val onClick: () -> Unit
 )
 
+private data class BatteryInfo(
+    val percent: Int,
+    val isCharging: Boolean
+)
+
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var torchOn = false
 
+    private val phonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Fullscreen (no status bar) as shown in the homepage sketch
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            phonePermissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
         }
 
         tts = TextToSpeech(this, this)
@@ -87,7 +108,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             MomLauncherTheme(highContrastDark = true) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = Color.Black
                 ) {
                     BackHandler(enabled = currentScreen != Screen.HOME) {
                         currentScreen = Screen.HOME
@@ -99,11 +120,40 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             onToggleFlashlight = {
                                 flashlightEnabled = toggleTorch(!flashlightEnabled)
                             },
-                            onOpenWifi = { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) },
-                            onOpenData = { startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) },
-                            onOpenAirplane = { startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) },
-                            onOpenBluetooth = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                            onOpenSound = { startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) },
+                            onToggleWifi = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    startActivity(Intent(Settings.Panel.ACTION_WIFI))
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                                    @Suppress("DEPRECATION")
+                                    wm.isWifiEnabled = !wm.isWifiEnabled
+                                }
+                            },
+                            onToggleData = {
+                                startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+                            },
+                            onToggleAirplane = {
+                                startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
+                            },
+                            onToggleBluetooth = {
+                                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                            },
+                            onToggleSound = {
+                                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                try {
+                                    am.ringerMode = if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                                        AudioManager.RINGER_MODE_SILENT
+                                    } else {
+                                        AudioManager.RINGER_MODE_NORMAL
+                                    }
+                                } catch (_: Exception) {
+                                    startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                                }
+                            },
+                            onOpenNotificationSettings = {
+                                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            },
                             onOpenPhone = { currentScreen = Screen.PHONE },
                             onOpenCamera = { currentScreen = Screen.CAMERA },
                             onOpenMessages = { currentScreen = Screen.MESSAGES },
@@ -183,11 +233,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 private fun HomeScreen(
     flashlightEnabled: Boolean,
     onToggleFlashlight: () -> Unit,
-    onOpenWifi: () -> Unit,
-    onOpenData: () -> Unit,
-    onOpenAirplane: () -> Unit,
-    onOpenBluetooth: () -> Unit,
-    onOpenSound: () -> Unit,
+    onToggleWifi: () -> Unit,
+    onToggleData: () -> Unit,
+    onToggleAirplane: () -> Unit,
+    onToggleBluetooth: () -> Unit,
+    onToggleSound: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onOpenPhone: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenMessages: () -> Unit,
@@ -196,13 +247,27 @@ private fun HomeScreen(
 ) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(Date()) }
-    var batteryPct by remember { mutableStateOf(getBatteryPercent(context)) }
+    var battery by remember { mutableStateOf(getBatteryInfo(context)) }
+    var sims by remember { mutableStateOf(getSimNames(context)) }
+    var wifiOn by remember { mutableStateOf(isWifiEnabled(context)) }
+    var dataOn by remember { mutableStateOf(isMobileDataEnabled(context)) }
+    var airplaneOn by remember { mutableStateOf(isAirplaneModeOn(context)) }
+    var btOn by remember { mutableStateOf(isBluetoothEnabled(context)) }
+    var soundOn by remember { mutableStateOf(isSoundOn(context)) }
+    val notifications by MomNotificationListener.notifications.collectAsState()
+    val notifAccessGranted = remember(now) { isNotificationServiceEnabled(context) }
 
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
-            batteryPct = getBatteryPercent(context)
-            delay(15_000L)
+            battery = getBatteryInfo(context)
+            sims = getSimNames(context)
+            wifiOn = isWifiEnabled(context)
+            dataOn = isMobileDataEnabled(context)
+            airplaneOn = isAirplaneModeOn(context)
+            btOn = isBluetoothEnabled(context)
+            soundOn = isSoundOn(context)
+            delay(3_000L)
         }
     }
 
@@ -222,39 +287,42 @@ private fun HomeScreen(
         HomeTile("JK MPAY", Icons.Default.AccountBalance) { onLaunchPackage("com.jkb.mpay") }
     )
 
+    val batteryColor = if (battery.isCharging) Color(0xFF00E676) else Color.White
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 1. Top Status Bar: Time | Battery | SIMs
+        // 1. Top Status Bar: Time | Battery | SIM 1 & SIM 2 (scales proportionally)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .weight(0.11f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Surface(
-                modifier = Modifier.weight(1.2f).fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                color = Color(0xFF121212),
+                border = BorderStroke(2.dp, Color.White),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = timeText,
-                        fontSize = 26.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = Color.White,
+                        maxLines = 1
                     )
                 }
             }
 
             Surface(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                color = Color(0xFF121212),
+                border = BorderStroke(2.dp, batteryColor),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Row(
@@ -262,87 +330,179 @@ private fun HomeScreen(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.BatteryFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("$batteryPct%", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Icon(
+                        imageVector = if (battery.isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
+                        contentDescription = null,
+                        tint = batteryColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        "${battery.percent}%",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = batteryColor
+                    )
                 }
             }
 
             Surface(
-                modifier = Modifier.weight(1.1f).fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier.weight(1.2f).fillMaxHeight(),
+                color = Color(0xFF121212),
+                border = BorderStroke(2.dp, Color.White),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text("SIM 1", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("SIM 2", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.SignalCellularAlt,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            sims.first,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.SignalCellularAlt,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            sims.second,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
 
-        // 2. Quick Toggles Row (6 icons)
+        // 2. Quick Toggles Row (6 icons with live status colors)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.09f),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", false, onOpenWifi, Modifier.weight(1f))
-            QuickToggleButton(Icons.Default.SwapVert, "Data", false, onOpenData, Modifier.weight(1f))
-            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", false, onOpenAirplane, Modifier.weight(1f))
-            QuickToggleButton(Icons.Default.Bluetooth, "BT", false, onOpenBluetooth, Modifier.weight(1f))
-            QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, Modifier.weight(1f))
-            QuickToggleButton(Icons.Default.VolumeUp, "Sound", false, onOpenSound, Modifier.weight(1f))
+            QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", wifiOn, onToggleWifi, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.SwapVert, "Data", dataOn, onToggleData, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.VolumeUp, "Sound", soundOn, onToggleSound, Modifier.weight(1f).fillMaxHeight())
         }
 
-        // 3. Notifications Box (3 rows)
+        // 3. Live Notifications Box (scales proportionally)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.24f)
+                .clickable {
+                    if (!notifAccessGranted) onOpenNotificationSettings()
+                },
+            color = Color(0xFF121212),
+            border = BorderStroke(2.dp, Color.White),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("• Notification 1", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
-                Text("• Notification 2", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
-                Text("• Notification 3", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                if (!notifAccessGranted) {
+                    Text(
+                        "Tap here to allow Notification Access",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                } else if (notifications.isEmpty()) {
+                    Text(
+                        "No new notifications",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                } else {
+                    notifications.forEachIndexed { index, notif ->
+                        Text(
+                            text = "• ${notif.title}: ${notif.text}".trimEnd(':', ' '),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                onLaunchPackage(notif.packageName)
+                            }
+                        )
+                        if (index < notifications.lastIndex) {
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
+                        }
+                    }
+                }
             }
         }
 
-        // 4. 3x3 App Grid
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // 4. 3x3 App Grid (fills remaining space evenly)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.46f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(tiles) { tile ->
-                OutlinedButton(
-                    onClick = tile.onClick,
+            tiles.chunked(3).forEach { rowTiles ->
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(86.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                    contentPadding = PaddingValues(6.dp)
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(30.dp))
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = tile.label,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    rowTiles.forEach { tile ->
+                        OutlinedButton(
+                            onClick = tile.onClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(2.dp, Color.White),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            contentPadding = PaddingValues(4.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(30.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = tile.label,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -353,8 +513,12 @@ private fun HomeScreen(
             onClick = onOpenAllApps,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
-            shape = RoundedCornerShape(14.dp)
+                .weight(0.10f),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black
+            )
         ) {
             Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -371,19 +535,18 @@ private fun QuickToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val activeColor = Color(0xFF00E676)
     Surface(
-        modifier = modifier
-            .height(54.dp)
-            .clickable(onClick = onClick),
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+        modifier = modifier.clickable(onClick = onClick),
+        color = if (active) activeColor.copy(alpha = 0.2f) else Color(0xFF121212),
+        border = BorderStroke(2.dp, if (active) activeColor else Color.White),
         shape = RoundedCornerShape(10.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                tint = if (active) activeColor else Color.White,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -396,7 +559,7 @@ private fun PhoneScreen(
     onDial: (String) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(0) } // 0 = Log, 1 = Keypad, 2 = Contact
+    var tab by remember { mutableStateOf(0) }
     var keypadInput by remember { mutableStateOf("") }
 
     Column(
@@ -410,7 +573,7 @@ private fun PhoneScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
             }
             OutlinedTextField(
                 value = search,
@@ -429,7 +592,7 @@ private fun PhoneScreen(
                 0 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CallLogRow("Outgoing 9:12 PM SIM1", "3", Color.White)
                     CallLogRow("Missed Call", "5", Color(0xFFFF5252))
-                    CallLogRow("Incoming Call", "1", Color(0xFF00E5FF))
+                    CallLogRow("Incoming Call", "1", Color.White)
                 }
                 1 -> Column(
                     modifier = Modifier.fillMaxSize(),
@@ -440,7 +603,7 @@ private fun PhoneScreen(
                         text = keypadInput.ifEmpty { "Enter Number" },
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = Color.White
                     )
                     val rows = listOf(
                         listOf("1", "2", "3"),
@@ -456,16 +619,18 @@ private fun PhoneScreen(
                             row.forEach { digit ->
                                 OutlinedButton(
                                     onClick = { keypadInput += digit },
-                                    modifier = Modifier.weight(1f).height(62.dp)
+                                    modifier = Modifier.weight(1f).height(62.dp),
+                                    border = BorderStroke(2.dp, Color.White)
                                 ) {
-                                    Text(digit, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                    Text(digit, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
                     }
                     Button(
                         onClick = { if (keypadInput.isNotBlank()) onDial(keypadInput) },
-                        modifier = Modifier.fillMaxWidth().height(62.dp)
+                        modifier = Modifier.fillMaxWidth().height(62.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                     ) {
                         Icon(Icons.Default.Call, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -473,15 +638,14 @@ private fun PhoneScreen(
                     }
                 }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Contacts", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Tap Keypad to dial any number directly.", fontSize = 18.sp)
+                    Text("Contacts", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Tap Keypad to dial any number directly.", fontSize = 18.sp, color = Color.White)
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Bottom 3-tab bar: Log | KEYPAD | CONTACT
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -490,7 +654,8 @@ private fun PhoneScreen(
                 onClick = { tab = 0 },
                 modifier = Modifier.weight(1f).height(64.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (tab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                    containerColor = if (tab == 0) Color.White else Color(0xFF121212),
+                    contentColor = if (tab == 0) Color.Black else Color.White
                 )
             ) {
                 Text("Log", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -499,7 +664,8 @@ private fun PhoneScreen(
                 onClick = { tab = 1 },
                 modifier = Modifier.weight(1f).height(64.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (tab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                    containerColor = if (tab == 1) Color.White else Color(0xFF121212),
+                    contentColor = if (tab == 1) Color.Black else Color.White
                 )
             ) {
                 Text("KEYPAD", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -508,7 +674,8 @@ private fun PhoneScreen(
                 onClick = { tab = 2 },
                 modifier = Modifier.weight(1f).height(64.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (tab == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                    containerColor = if (tab == 2) Color.White else Color(0xFF121212),
+                    contentColor = if (tab == 2) Color.Black else Color.White
                 )
             ) {
                 Text("CONTACT", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -521,8 +688,8 @@ private fun PhoneScreen(
 private fun CallLogRow(title: String, badge: String, titleColor: Color) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+        color = Color(0xFF121212),
+        border = BorderStroke(1.5.dp, Color.White),
         shape = RoundedCornerShape(12.dp)
     ) {
         Row(
@@ -559,19 +726,21 @@ private fun CameraScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
             }
             OutlinedButton(
                 onClick = { flashOn = !flashOn },
-                modifier = Modifier.weight(1f).height(56.dp)
+                modifier = Modifier.weight(1f).height(56.dp),
+                border = BorderStroke(2.dp, Color.White)
             ) {
-                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
             OutlinedButton(
                 onClick = { frontCamera = !frontCamera },
-                modifier = Modifier.weight(1f).height(56.dp)
+                modifier = Modifier.weight(1f).height(56.dp),
+                border = BorderStroke(2.dp, Color.White)
             ) {
-                Text(if (frontCamera) "Front" else "Back", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(if (frontCamera) "Front" else "Back", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
 
@@ -580,11 +749,11 @@ private fun CameraScreen(onBack: () -> Unit) {
                 .fillMaxWidth()
                 .weight(1f),
             color = Color(0xFF111111),
-            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+            border = BorderStroke(2.dp, Color.White),
             shape = RoundedCornerShape(16.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text("Viewfinder", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Viewfinder", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
 
@@ -629,7 +798,7 @@ private fun MessagesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
             }
             OutlinedTextField(
                 value = search,
@@ -648,7 +817,8 @@ private fun MessagesScreen(
 
         Button(
             onClick = onOpenSms,
-            modifier = Modifier.fillMaxWidth().height(64.dp)
+            modifier = Modifier.fillMaxWidth().height(64.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
         ) {
             Text("Open System Messages", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
@@ -687,7 +857,8 @@ private fun AllAppsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
         ) {
             Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -696,7 +867,6 @@ private fun AllAppsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 2-column grid of [Icon | App Name] as shown in the All Apps sketch
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -709,7 +879,8 @@ private fun AllAppsScreen(
                         .fillMaxWidth()
                         .height(72.dp),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                    border = BorderStroke(2.dp, Color.White),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Row(
@@ -733,9 +904,79 @@ private fun AllAppsScreen(
     }
 }
 
-private fun getBatteryPercent(context: Context): Int {
+private fun getBatteryInfo(context: Context): BatteryInfo {
     val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-    return if (level >= 0 && scale > 0) (level * 100) / scale else 100
+    val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val percent = if (level >= 0 && scale > 0) (level * 100) / scale else 100
+    val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+        status == BatteryManager.BATTERY_STATUS_FULL
+    return BatteryInfo(percent, isCharging)
+}
+
+private fun getSimNames(context: Context): Pair<String, String> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        return "SIM 1" to "SIM 2"
+    }
+    return try {
+        val sm = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+        val list = sm.activeSubscriptionInfoList.orEmpty()
+        val sim1 = list.getOrNull(0)?.carrierName?.toString()?.ifBlank { "SIM 1" } ?: "SIM 1"
+        val sim2 = list.getOrNull(1)?.carrierName?.toString()?.ifBlank { "SIM 2" } ?: "SIM 2"
+        sim1 to sim2
+    } catch (_: Exception) {
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val op = tm.networkOperatorName.ifBlank { "SIM 1" }
+        op to "SIM 2"
+    }
+}
+
+private fun isWifiEnabled(context: Context): Boolean {
+    return try {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wm.isWifiEnabled
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private fun isMobileDataEnabled(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private fun isAirplaneModeOn(context: Context): Boolean {
+    return Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+}
+
+private fun isBluetoothEnabled(context: Context): Boolean {
+    return try {
+        val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        bm.adapter?.isEnabled == true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private fun isSoundOn(context: Context): Boolean {
+    return try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.ringerMode == AudioManager.RINGER_MODE_NORMAL
+    } catch (_: Exception) {
+        true
+    }
+}
+
+private fun isNotificationServiceEnabled(context: Context): Boolean {
+    val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+    val cn = ComponentName(context, MomNotificationListener::class.java)
+    return flat.contains(cn.flattenToString())
 }
