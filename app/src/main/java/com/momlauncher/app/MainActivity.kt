@@ -376,14 +376,14 @@ private fun HomeScreen(
                 ) {
                     Text(
                         text = timeText,
-                        fontSize = 28.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1
                     )
                     Text(
                         text = dateText,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1
@@ -411,7 +411,7 @@ private fun HomeScreen(
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         "${battery.percent}%",
-                        fontSize = 26.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = batteryColor,
                         maxLines = 1
@@ -439,7 +439,7 @@ private fun HomeScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             sims.first,
-                            fontSize = 17.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
@@ -456,7 +456,7 @@ private fun HomeScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             sims.second,
-                            fontSize = 17.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
@@ -507,7 +507,7 @@ private fun HomeScreen(
                         items(notifications, key = { it.key }) { notif ->
                             Text(
                                 text = "• ${notif.text.ifBlank { notif.title }}",
-                                fontSize = 21.sp,
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
@@ -569,7 +569,7 @@ private fun HomeScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = tile.label,
-                                    fontSize = 24.sp,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -596,7 +596,7 @@ private fun HomeScreen(
         ) {
             Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("ALL APPS", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("ALL APPS", fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -737,7 +737,7 @@ private fun PhoneScreen(
                                         ) {
                                             Text(
                                                 entry.displayName,
-                                                fontSize = 26.sp,
+                                                fontSize = 30.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = color,
                                                 maxLines = 1,
@@ -747,7 +747,7 @@ private fun PhoneScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 entry.timeLabel,
-                                                fontSize = 16.sp,
+                                                fontSize = 18.sp,
                                                 color = color.copy(alpha = 0.85f),
                                                 maxLines = 1
                                             )
@@ -820,7 +820,7 @@ private fun PhoneScreen(
                                     shape = RoundedCornerShape(0.dp),
                                     border = BorderStroke(2.dp, Color.White)
                                 ) {
-                                    Text(digit, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(digit, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
@@ -864,7 +864,7 @@ private fun PhoneScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 contact.name,
-                                                fontSize = 26.sp,
+                                                fontSize = 30.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
                                                 maxLines = 1,
@@ -872,7 +872,7 @@ private fun PhoneScreen(
                                             )
                                             Text(
                                                 contact.number,
-                                                fontSize = 20.sp,
+                                                fontSize = 22.sp,
                                                 color = Color.White.copy(alpha = 0.8f),
                                                 maxLines = 1
                                             )
@@ -1210,7 +1210,7 @@ private fun MessagesScreen(
                 ) {
                     Text(
                         currentMsg.address,
-                        fontSize = 28.sp,
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
@@ -1218,16 +1218,16 @@ private fun MessagesScreen(
                     )
                     Text(
                         currentMsg.timeLabel,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
                     Text(
                         currentMsg.body,
-                        fontSize = 30.sp,
+                        fontSize = 36.sp,
                         color = Color.White,
-                        lineHeight = 38.sp
+                        lineHeight = 44.sp
                     )
                 }
             }
@@ -1288,7 +1288,7 @@ private fun MessagesScreen(
                             ) {
                                 Text(
                                     msg.address,
-                                    fontSize = 22.sp,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -1297,7 +1297,7 @@ private fun MessagesScreen(
                                 )
                                 Text(
                                     msg.timeLabel,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     color = Color.White.copy(alpha = 0.7f),
                                     maxLines = 1
                                 )
@@ -1305,7 +1305,7 @@ private fun MessagesScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 msg.body,
-                                fontSize = 20.sp,
+                                fontSize = 24.sp,
                                 color = Color.White.copy(alpha = 0.9f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1384,7 +1384,7 @@ private fun AllAppsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = app.label,
-                            fontSize = 22.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
