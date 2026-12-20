@@ -141,15 +141,25 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 startActivity(intent)
                             },
                             onToggleData = {
+                                try {
+                                    val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        val method = tm.javaClass.getMethod("setDataEnabled", Boolean::class.javaPrimitiveType)
+                                        method.invoke(tm, !isMobileDataEnabled(this))
+                                    } else {
+                                        startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+                                    }
+                                } catch (_: Exception) {
+                                    startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+                                }
+                            },
+                            onLongPressData = {
                                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
                                 } else {
                                     Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)
                                 }
                                 startActivity(intent)
-                            },
-                            onLongPressData = {
-                                startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
                             },
                             onToggleAirplane = {
                                 startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
