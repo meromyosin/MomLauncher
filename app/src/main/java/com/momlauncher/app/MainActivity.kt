@@ -328,7 +328,7 @@ private fun HomeScreen(
                 modifier = Modifier.weight(1.15f).fillMaxHeight(),
                 color = Color(0xFF121212),
                 border = BorderStroke(2.dp, Color.White),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(0.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -345,7 +345,7 @@ private fun HomeScreen(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 color = Color(0xFF121212),
                 border = BorderStroke(2.dp, batteryColor),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(0.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -372,7 +372,7 @@ private fun HomeScreen(
                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
                 color = Color(0xFF121212),
                 border = BorderStroke(2.dp, Color.White),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(0.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
@@ -426,7 +426,7 @@ private fun HomeScreen(
                 },
             color = Color(0xFF121212),
             border = BorderStroke(2.dp, Color.White),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(0.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -489,7 +489,7 @@ private fun HomeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(0.dp),
                             border = BorderStroke(2.dp, Color.White),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             contentPadding = PaddingValues(4.dp)
@@ -521,7 +521,7 @@ private fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.10f),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(0.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.White,
                 contentColor = Color.Black
@@ -554,7 +554,7 @@ private fun QuickToggleButton(
         ),
         color = if (active) activeColor.copy(alpha = 0.2f) else Color(0xFF121212),
         border = BorderStroke(2.dp, tintColor),
-        shape = RoundedCornerShape(10.dp)
+        shape = RoundedCornerShape(0.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -653,7 +653,7 @@ private fun PhoneScreen(
                                         },
                                     color = Color(0xFF121212),
                                     border = BorderStroke(1.5.dp, color),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(0.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(14.dp),
@@ -669,11 +669,24 @@ private fun PhoneScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = if (entry.typeLabel == "Outgoing") {
+                                                    Icons.Default.ArrowUpward
+                                                } else {
+                                                    Icons.Default.ArrowDownward
+                                                },
+                                                contentDescription = entry.typeLabel,
+                                                tint = color,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 "${entry.typeLabel} • ${entry.timeLabel}",
                                                 fontSize = 15.sp,
                                                 color = color.copy(alpha = 0.85f)
                                             )
+                                        }
                                         }
                                         Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
                                     }
@@ -684,11 +697,13 @@ private fun PhoneScreen(
                 }
                 1 -> Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -715,23 +730,31 @@ private fun PhoneScreen(
                     )
                     rows.forEach { row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             row.forEach { digit ->
                                 OutlinedButton(
                                     onClick = { keypadInput += digit },
-                                    modifier = Modifier.weight(1f).height(62.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    shape = RoundedCornerShape(0.dp),
                                     border = BorderStroke(2.dp, Color.White)
                                 ) {
-                                    Text(digit, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(digit, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
                     }
                     Button(
                         onClick = { if (keypadInput.isNotBlank()) onDial(keypadInput) },
-                        modifier = Modifier.fillMaxWidth().height(62.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp),
+                        shape = RoundedCornerShape(0.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                     ) {
                         Icon(Icons.Default.Call, contentDescription = null)
@@ -755,7 +778,7 @@ private fun PhoneScreen(
                                         .clickable { onDial(contact.number) },
                                     color = Color(0xFF121212),
                                     border = BorderStroke(1.5.dp, Color.White),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(0.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(14.dp),
@@ -833,7 +856,7 @@ private fun CallLogRow(title: String, badge: String, titleColor: Color) {
         modifier = Modifier.fillMaxWidth(),
         color = Color(0xFF121212),
         border = BorderStroke(1.5.dp, Color.White),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(0.dp)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -1000,7 +1023,7 @@ private fun AllAppsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(0.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
         ) {
             Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(26.dp))
@@ -1021,7 +1044,7 @@ private fun AllAppsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(72.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(0.dp),
                     border = BorderStroke(2.dp, Color.White),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 10.dp)
