@@ -21,6 +21,7 @@ import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.provider.Telephony
 import android.speech.tts.TextToSpeech
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -120,7 +121,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.READ_CONTACTS
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_SMS
         ).filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
@@ -1116,12 +1118,27 @@ private fun CameraScreen(onBack: () -> Unit) {
     }
 }
 
+private data class SmsEntry(
+    val id: String,
+    val address: String,
+    val body: String,
+    val timeLabel: String
+)
+
 @Composable
 private fun MessagesScreen(
     onBack: () -> Unit,
     onOpenSms: () -> Unit
 ) {
+    val context = LocalContext.current
     var search by remember { mutableStateOf("") }
+    val messages = remember(search) {
+        loadSmsMessages(context).filter {
+            search.isBlank() ||
+                it.address.contains(search, ignoreCase = true) ||
+                it.body.contains(search, ignoreCase = true)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1147,14 +1164,70 @@ private fun MessagesScreen(
             )
         }
 
-        CallLogRow("Name  |  Hello bro how...", "3", Color.White)
-        CallLogRow("JJ-Bi.. |  Yoo Whatsup..", "4", Color.White)
-
-        Spacer(modifier = Modifier.weight(1f))
+        if (messages.isEmpty()) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    "No messages found (or SMS permission not granted).",
+                    fontSize = 18.sp,
+                    color = Color.White
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(messages, key = { it.id }) { msg ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("sms:${msg.address}"))
+                                )
+                            },
+                        color = Color(0xFF121212),
+                        border = BorderStroke(1.5.dp, Color.White),
+                        shape = RoundedCornerShape(0.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    msg.address,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    msg.timeLabel,
+                                    fontSize = 14.sp,
+                                    color = Color.White.copy(alpha = 0.7f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                msg.body,
+                                fontSize = 16.sp,
+                                color = Color.White.copy(alpha = 0.9f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         Button(
             onClick = onOpenSms,
             modifier = Modifier.fillMaxWidth().height(64.dp),
+            shape = RoundedCornerShape(0.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
         ) {
             Text("Open System Messages", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -1336,9 +1409,8 @@ private fun loadCallLogs(context: Context): List<CallLogEntry> {
             "${CallLog.Calls.DATE} DESC"
         )
         cursor?.use {
-            var count = 0
-            while (it.moveToNext() && count < 40) {
-                val id = it.getString(0) ?: count.toString()
+            while (it.moveToNext()) {
+                val id = it.getString(0) ?: list.size.toString()
                 val name = it.getString(1)?.takeIf { n -> n.isNotBlank() }
                 val number = it.getString(2).orEmpty()
                 val type = it.getInt(3)
@@ -1358,7 +1430,6 @@ private fun loadCallLogs(context: Context): List<CallLogEntry> {
                         isMissed = type == CallLog.Calls.MISSED_TYPE
                     )
                 )
-                count++
             }
         }
     } catch (_: Exception) { }
@@ -1392,6 +1463,47 @@ private fun loadContacts(context: Context): List<ContactEntry> {
                 if (name.isNotBlank() && number.isNotBlank()) {
                     list.add(ContactEntry(id, name, number))
                 }
+            }
+        }
+    } catch (_: Exception) { }
+    return list
+}
+
+private fun loadSmsMessages(context: Context): List<SmsEntry> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        return emptyList()
+    }
+    val list = mutableListOf<SmsEntry>()
+    val timeFmt = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault())
+    try {
+        val cursor = context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(
+                Telephony.Sms._ID,
+                Telephony.Sms.ADDRESS,
+                Telephony.Sms.BODY,
+                Telephony.Sms.DATE
+            ),
+            null,
+            null,
+            "${Telephony.Sms.DATE} DESC"
+        )
+        cursor?.use {
+            while (it.moveToNext()) {
+                val id = it.getString(0) ?: continue
+                val address = it.getString(1).orEmpty().ifBlank { "Unknown" }
+                val body = it.getString(2).orEmpty()
+                val dateMs = it.getLong(3)
+                list.add(
+                    SmsEntry(
+                        id = id,
+                        address = address,
+                        body = body,
+                        timeLabel = timeFmt.format(Date(dateMs))
+                    )
+                )
             }
         }
     } catch (_: Exception) { }
