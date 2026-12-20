@@ -718,6 +718,12 @@ private fun PhoneScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            Text(
+                                                entry.timeLabel,
+                                                fontSize = 15.sp,
+                                                color = color.copy(alpha = 0.85f)
+                                            )
+                                        }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(
                                                 imageVector = if (entry.typeLabel == "Outgoing") {
@@ -727,17 +733,11 @@ private fun PhoneScreen(
                                                 },
                                                 contentDescription = entry.typeLabel,
                                                 tint = color,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(22.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                "${entry.typeLabel} • ${entry.timeLabel}",
-                                                fontSize = 15.sp,
-                                                color = color.copy(alpha = 0.85f)
-                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
                                         }
-                                        }
-                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
                                     }
                                 }
                             }
