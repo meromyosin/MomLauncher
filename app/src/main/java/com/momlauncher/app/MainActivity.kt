@@ -3,6 +3,7 @@ package com.momlauncher.app
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -18,14 +19,30 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -911,8 +928,67 @@ private fun CallLogRow(title: String, badge: String, titleColor: Color) {
 
 @Composable
 private fun CameraScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var flashOn by remember { mutableStateOf(false) }
     var frontCamera by remember { mutableStateOf(false) }
+    var hasCameraPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        hasCameraPerm = perms[Manifest.permission.CAMERA] == true
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPerm) {
+            permLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+        }
+    }
+
+    val previewView = remember { PreviewView(context) }
+    val imageCapture = remember { ImageCapture.Builder().build() }
+    val recorder = remember { Recorder.Builder().build() }
+    val videoCapture = remember { VideoCapture.withOutput(recorder) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+
+    LaunchedEffect(hasCameraPerm, frontCamera) {
+        if (!hasCameraPerm) return@LaunchedEffect
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        cameraProviderFuture.addListener({
+            val cameraProvider = cameraProviderFuture.get()
+            val preview = Preview.Builder().build().also {
+                it.surfaceProvider = previewView.surfaceProvider
+            }
+            val selector = if (frontCamera) {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            }
+            try {
+                cameraProvider.unbindAll()
+                cameraProvider.bindToLifecycle(
+                    lifecycleOwner,
+                    selector,
+                    preview,
+                    imageCapture,
+                    videoCapture
+                )
+            } catch (_: Exception) { }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    LaunchedEffect(flashOn) {
+        imageCapture.flashMode = if (flashOn) {
+            ImageCapture.FLASH_MODE_ON
+        } else {
+            ImageCapture.FLASH_MODE_OFF
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -930,6 +1006,7 @@ private fun CameraScreen(onBack: () -> Unit) {
             OutlinedButton(
                 onClick = { flashOn = !flashOn },
                 modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(0.dp),
                 border = BorderStroke(2.dp, Color.White)
             ) {
                 Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -937,6 +1014,7 @@ private fun CameraScreen(onBack: () -> Unit) {
             OutlinedButton(
                 onClick = { frontCamera = !frontCamera },
                 modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(0.dp),
                 border = BorderStroke(2.dp, Color.White)
             ) {
                 Text(if (frontCamera) "Front" else "Back", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -949,10 +1027,14 @@ private fun CameraScreen(onBack: () -> Unit) {
                 .weight(1f),
             color = Color(0xFF111111),
             border = BorderStroke(2.dp, Color.White),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(0.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("Viewfinder", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            if (hasCameraPerm) {
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            } else {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Camera permission needed", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
             }
         }
 
@@ -961,15 +1043,71 @@ private fun CameraScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
-                onClick = { },
+                onClick = {
+                    if (!hasCameraPerm) return@Button
+                    val recording = activeRecording
+                    if (recording != null) {
+                        recording.stop()
+                        activeRecording = null
+                    } else {
+                        val name = "VID_${System.currentTimeMillis()}.mp4"
+                        val cv = ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                        }
+                        val output = MediaStoreOutputOptions.Builder(
+                            context.contentResolver,
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        ).setContentValues(cv).build()
+                        activeRecording = videoCapture.output
+                            .prepareRecording(context, output)
+                            .start(ContextCompat.getMainExecutor(context)) { event ->
+                                if (event is VideoRecordEvent.Finalize) {
+                                    Toast.makeText(context, "Video saved", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                    }
+                },
                 modifier = Modifier.weight(1f).height(76.dp),
+                shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
             ) {
-                Text("VIDEO", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    if (activeRecording != null) "STOP" else "VIDEO",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
             }
             Button(
-                onClick = { },
+                onClick = {
+                    if (!hasCameraPerm) return@Button
+                    val name = "IMG_${System.currentTimeMillis()}.jpg"
+                    val cv = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                    }
+                    val output = ImageCapture.OutputFileOptions.Builder(
+                        context.contentResolver,
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        cv
+                    ).build()
+                    imageCapture.takePicture(
+                        output,
+                        ContextCompat.getMainExecutor(context),
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                Toast.makeText(context, "Photo saved", Toast.LENGTH_SHORT).show()
+                            }
+
+                            override fun onError(exception: ImageCaptureException) {
+                                Toast.makeText(context, "Photo failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                },
                 modifier = Modifier.weight(1f).height(76.dp),
+                shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2))
             ) {
                 Text("PHOTO", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
