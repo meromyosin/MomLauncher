@@ -307,6 +307,9 @@ private fun HomeScreen(
     val timeText = remember(now) {
         SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)
     }
+    val dateText = remember(now) {
+        SimpleDateFormat("dMMM", Locale.getDefault()).format(now)
+    }
 
     val tiles = listOf(
         HomeTile("Phone", Icons.Default.Call, onOpenPhone),
@@ -341,12 +344,23 @@ private fun HomeScreen(
                 border = BorderStroke(2.dp, Color.White),
                 shape = RoundedCornerShape(0.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
                     Text(
                         text = timeText,
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = dateText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1
                     )
                 }
