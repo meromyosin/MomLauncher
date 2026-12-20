@@ -230,16 +230,24 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             onLongPressData = {
                                 startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
                             },
-                            onToggleAirplane = {
-                                startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
-                            },
-                            onToggleBluetooth = {
-                                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                            },
-                            onLongPressBluetooth = {
-                                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                            },
                             onToggleSound = {
+                                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                try {
+                                    val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
+                                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_RING)
+                                    if (currentVol > 0) {
+                                        am.setStreamVolume(AudioManager.STREAM_RING, 0, AudioManager.FLAG_SHOW_UI)
+                                        false
+                                    } else {
+                                        am.setStreamVolume(AudioManager.STREAM_RING, maxVol, AudioManager.FLAG_SHOW_UI)
+                                        true
+                                    }
+                                } catch (_: Exception) {
+                                    startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                                    isSoundOn(this)
+                                }
+                            },
+                            onLongPressSound = {
                                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     Intent(Settings.Panel.ACTION_VOLUME)
                                 } else {
@@ -376,10 +384,8 @@ private fun HomeScreen(
     onLongPressWifi: () -> Unit,
     onToggleData: () -> Unit,
     onLongPressData: () -> Unit,
-    onToggleAirplane: () -> Unit,
-    onToggleBluetooth: () -> Unit,
-    onLongPressBluetooth: () -> Unit,
-    onToggleSound: () -> Unit,
+    onToggleSound: () -> Boolean,
+    onLongPressSound: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenPhone: () -> Unit,
     onOpenCamera: () -> Unit,
@@ -391,10 +397,8 @@ private fun HomeScreen(
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableStateOf(getBatteryInfo(context)) }
     var sims by remember { mutableStateOf(getSimNames(context)) }
-    var wifiOn by remember { mutableStateOf(isWifiEnabled(context)) }
+    var wifiOn by remember { mutableStateOf(isWifiConnected(context)) }
     var dataOn by remember { mutableStateOf(isMobileDataEnabled(context)) }
-    var airplaneOn by remember { mutableStateOf(isAirplaneModeOn(context)) }
-    var btOn by remember { mutableStateOf(isBluetoothEnabled(context)) }
     var soundOn by remember { mutableStateOf(isSoundOn(context)) }
     val notifications by MomNotificationListener.notifications.collectAsState()
     val notifAccessGranted = remember(now) { isNotificationServiceEnabled(context) }
@@ -404,10 +408,8 @@ private fun HomeScreen(
             now = Date()
             battery = getBatteryInfo(context)
             sims = getSimNames(context)
-            wifiOn = isWifiEnabled(context)
+            wifiOn = isWifiConnected(context)
             dataOn = isMobileDataEnabled(context)
-            airplaneOn = isAirplaneModeOn(context)
-            btOn = isBluetoothEnabled(context)
             soundOn = isSoundOn(context)
             delay(3_000L)
         }
@@ -539,7 +541,7 @@ private fun HomeScreen(
             }
         }
 
-        // 2. Quick Toggles Row (6 icons with live status colors)
+        // 2. Quick Toggles Row (Wi-Fi, Mobile Data, Flashlight, Volume)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -548,15 +550,13 @@ private fun HomeScreen(
         ) {
             QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", wifiOn, onToggleWifi, onLongPressWifi, Modifier.weight(1f).fillMaxHeight())
             QuickToggleButton(Icons.Default.SwapVert, "Data", dataOn, onToggleData, onLongPressData, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, {}, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, onLongPressBluetooth, Modifier.weight(1f).fillMaxHeight())
             QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, {}, Modifier.weight(1f).fillMaxHeight())
             QuickToggleButton(
                 icon = if (soundOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
                 label = "Sound",
                 active = soundOn,
-                onClick = onToggleSound,
-                onLongClick = {},
+                onClick = { soundOn = onToggleSound() },
+                onLongClick = onLongPressSound,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 inactiveColor = Color(0xFFFF5252)
             )
@@ -1604,10 +1604,11 @@ private fun getSimNames(context: Context): Pair<String, String> {
     }
 }
 
-private fun isWifiEnabled(context: Context): Boolean {
+private fun isWifiConnected(context: Context): Boolean {
     return try {
-        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        wm.isWifiEnabled
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     } catch (_: Exception) {
         false
     }
