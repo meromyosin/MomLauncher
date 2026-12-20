@@ -196,7 +196,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
             MomLauncherTheme(highContrastDark = true) {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
                     color = Color.Black
                 ) {
                     BackHandler(enabled = currentScreen != Screen.HOME) {
