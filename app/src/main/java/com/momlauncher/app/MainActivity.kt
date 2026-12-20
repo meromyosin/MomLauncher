@@ -16,6 +16,8 @@ import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.telephony.SubscriptionManager
@@ -29,9 +31,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,8 +87,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var torchOn = false
 
-    private val phonePermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val permissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,10 +99,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            phonePermissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+        val neededPermissions = arrayOf(
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.READ_CONTACTS
+        ).filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (neededPermissions.isNotEmpty()) {
+            permissionsLauncher.launch(neededPermissions.toTypedArray())
         }
 
         tts = TextToSpeech(this, this)
@@ -558,14 +567,45 @@ private fun QuickToggleButton(
     }
 }
 
+private data class CallLogEntry(
+    val id: String,
+    val displayName: String,
+    val number: String,
+    val typeLabel: String,
+    val timeLabel: String,
+    val isMissed: Boolean
+)
+
+private data class ContactEntry(
+    val id: String,
+    val name: String,
+    val number: String
+)
+
 @Composable
 private fun PhoneScreen(
     onBack: () -> Unit,
     onDial: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(0) }
     var keypadInput by remember { mutableStateOf("") }
+
+    val callLogs = remember(tab, search) {
+        loadCallLogs(context).filter {
+            search.isBlank() ||
+                it.displayName.contains(search, ignoreCase = true) ||
+                it.number.contains(search, ignoreCase = true)
+        }
+    }
+    val contacts = remember(tab, search) {
+        loadContacts(context).filter {
+            search.isBlank() ||
+                it.name.contains(search, ignoreCase = true) ||
+                it.number.contains(search, ignoreCase = true)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -594,22 +634,79 @@ private fun PhoneScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             when (tab) {
-                0 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CallLogRow("Outgoing 9:12 PM SIM1", "3", Color.White)
-                    CallLogRow("Missed Call", "5", Color(0xFFFF5252))
-                    CallLogRow("Incoming Call", "1", Color.White)
+                0 -> {
+                    if (callLogs.isEmpty()) {
+                        Text(
+                            "No call logs found (or Call Log permission not granted).",
+                            fontSize = 18.sp,
+                            color = Color.White
+                        )
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(callLogs, key = { it.id }) { entry ->
+                                val color = if (entry.isMissed) Color(0xFFFF5252) else Color.White
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (entry.number.isNotBlank()) onDial(entry.number)
+                                        },
+                                    color = Color(0xFF121212),
+                                    border = BorderStroke(1.5.dp, color),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                entry.displayName,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = color,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                "${entry.typeLabel} • ${entry.timeLabel}",
+                                                fontSize = 15.sp,
+                                                color = color.copy(alpha = 0.85f)
+                                            )
+                                        }
+                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 1 -> Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = keypadInput.ifEmpty { "Enter Number" },
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = keypadInput.ifEmpty { "Enter Number" },
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (keypadInput.isNotEmpty()) {
+                            IconButton(onClick = { keypadInput = keypadInput.dropLast(1) }) {
+                                Icon(Icons.Default.Backspace, contentDescription = "Delete", tint = Color.White)
+                            }
+                        }
+                    }
                     val rows = listOf(
                         listOf("1", "2", "3"),
                         listOf("4", "5", "6"),
@@ -642,9 +739,50 @@ private fun PhoneScreen(
                         Text("CALL", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Contacts", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Tap Keypad to dial any number directly.", fontSize = 18.sp, color = Color.White)
+                else -> {
+                    if (contacts.isEmpty()) {
+                        Text(
+                            "No contacts found (or Contacts permission not granted).",
+                            fontSize = 18.sp,
+                            color = Color.White
+                        )
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(contacts, key = { it.id }) { contact ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onDial(contact.number) },
+                                    color = Color(0xFF121212),
+                                    border = BorderStroke(1.5.dp, Color.White),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                contact.name,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                contact.number,
+                                                fontSize = 16.sp,
+                                                color = Color.White.copy(alpha = 0.8f)
+                                            )
+                                        }
+                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -979,6 +1117,91 @@ private fun isSoundOn(context: Context): Boolean {
     } catch (_: Exception) {
         true
     }
+}
+
+private fun loadCallLogs(context: Context): List<CallLogEntry> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        return emptyList()
+    }
+    val list = mutableListOf<CallLogEntry>()
+    val timeFmt = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault())
+    try {
+        val cursor = context.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(
+                CallLog.Calls._ID,
+                CallLog.Calls.CACHED_NAME,
+                CallLog.Calls.NUMBER,
+                CallLog.Calls.TYPE,
+                CallLog.Calls.DATE
+            ),
+            null,
+            null,
+            "${CallLog.Calls.DATE} DESC"
+        )
+        cursor?.use {
+            var count = 0
+            while (it.moveToNext() && count < 40) {
+                val id = it.getString(0) ?: count.toString()
+                val name = it.getString(1)?.takeIf { n -> n.isNotBlank() }
+                val number = it.getString(2).orEmpty()
+                val type = it.getInt(3)
+                val dateMs = it.getLong(4)
+                val typeLabel = when (type) {
+                    CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+                    CallLog.Calls.MISSED_TYPE -> "Missed"
+                    else -> "Incoming"
+                }
+                list.add(
+                    CallLogEntry(
+                        id = id,
+                        displayName = name ?: number.ifBlank { "Unknown" },
+                        number = number,
+                        typeLabel = typeLabel,
+                        timeLabel = timeFmt.format(Date(dateMs)),
+                        isMissed = type == CallLog.Calls.MISSED_TYPE
+                    )
+                )
+                count++
+            }
+        }
+    } catch (_: Exception) { }
+    return list
+}
+
+private fun loadContacts(context: Context): List<ContactEntry> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        return emptyList()
+    }
+    val list = mutableListOf<ContactEntry>()
+    try {
+        val cursor = context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone._ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ),
+            null,
+            null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+        )
+        cursor?.use {
+            while (it.moveToNext()) {
+                val id = it.getString(0) ?: continue
+                val name = it.getString(1).orEmpty()
+                val number = it.getString(2).orEmpty()
+                if (name.isNotBlank() && number.isNotBlank()) {
+                    list.add(ContactEntry(id, name, number))
+                }
+            }
+        }
+    } catch (_: Exception) { }
+    return list
 }
 
 private fun isNotificationServiceEnabled(context: Context): Boolean {
