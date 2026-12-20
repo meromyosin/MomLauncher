@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -329,10 +330,20 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun toggleTorch(enable: Boolean): Boolean {
         return try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = cm.cameraIdList.firstOrNull() ?: return false
-            cm.setTorchMode(cameraId, enable)
-            torchOn = enable
-            enable
+            val flashIds = cm.cameraIdList.filter { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }.sortedByDescending { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            }
+            for (id in flashIds) {
+                try {
+                    cm.setTorchMode(id, enable)
+                    torchOn = enable
+                    return enable
+                } catch (_: Exception) { }
+            }
+            Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show()
+            false
         } catch (_: Exception) {
             false
         }
