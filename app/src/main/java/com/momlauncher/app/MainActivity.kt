@@ -184,13 +184,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             onToggleSound = {
                                 val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                                 try {
-                                    if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                                        am.ringerMode = AudioManager.RINGER_MODE_SILENT
-                                        am.setStreamVolume(AudioManager.STREAM_RING, 0, 0)
+                                    val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
+                                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_RING)
+                                    if (currentVol > 0) {
+                                        am.setStreamVolume(AudioManager.STREAM_RING, 0, AudioManager.FLAG_SHOW_UI)
                                     } else {
-                                        am.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                                        val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_RING)
-                                        am.setStreamVolume(AudioManager.STREAM_RING, maxVol, 0)
+                                        am.setStreamVolume(AudioManager.STREAM_RING, maxVol, AudioManager.FLAG_SHOW_UI)
                                     }
                                 } catch (_: Exception) {
                                     startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
