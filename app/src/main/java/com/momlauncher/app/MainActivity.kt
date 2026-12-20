@@ -370,14 +370,14 @@ private fun HomeScreen(
                 ) {
                     Text(
                         text = timeText,
-                        fontSize = 22.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1
                     )
                     Text(
                         text = dateText,
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1
@@ -405,9 +405,10 @@ private fun HomeScreen(
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         "${battery.percent}%",
-                        fontSize = 20.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
-                        color = batteryColor
+                        color = batteryColor,
+                        maxLines = 1
                     )
                 }
             }
@@ -432,7 +433,7 @@ private fun HomeScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             sims.first,
-                            fontSize = 13.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
@@ -449,7 +450,7 @@ private fun HomeScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             sims.second,
-                            fontSize = 13.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
@@ -500,10 +501,10 @@ private fun HomeScreen(
                         items(notifications, key = { it.key }) { notif ->
                             Text(
                                 text = "• ${notif.title}: ${notif.text}".trimEnd(':', ' '),
-                                fontSize = 17.sp,
+                                fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -551,7 +552,7 @@ private fun HomeScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = tile.label,
-                                    fontSize = 15.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -578,7 +579,7 @@ private fun HomeScreen(
         ) {
             Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("ALL APPS", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("ALL APPS", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1348,7 +1349,7 @@ private fun AllAppsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = app.label,
-                            fontSize = 18.sp,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
