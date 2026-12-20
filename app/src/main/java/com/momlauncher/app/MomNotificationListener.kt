@@ -48,7 +48,7 @@ class MomNotificationListener : NotificationListenerService() {
                         packageName = sbn.packageName
                     )
                 }
-                ?.orEmpty()
+                .orEmpty()
         } catch (_: Exception) {
             emptyList()
         }
