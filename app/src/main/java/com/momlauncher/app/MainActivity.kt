@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         val neededPermissions = arrayOf(
+            Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.READ_CONTACTS
@@ -183,7 +184,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         Screen.PHONE -> PhoneScreen(
                             onBack = { currentScreen = Screen.HOME },
                             onDial = { number ->
-                                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                                val uri = Uri.parse("tel:$number")
+                                val hasCallPerm = ContextCompat.checkSelfPermission(
+                                    this,
+                                    Manifest.permission.CALL_PHONE
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasCallPerm) {
+                                    startActivity(Intent(Intent.ACTION_CALL, uri))
+                                } else {
+                                    permissionsLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
+                                    startActivity(Intent(Intent.ACTION_DIAL, uri))
+                                }
                             }
                         )
 
