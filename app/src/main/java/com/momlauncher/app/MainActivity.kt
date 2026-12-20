@@ -25,7 +25,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -130,22 +132,55 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                     wm.isWifiEnabled = !wm.isWifiEnabled
                                 }
                             },
+                            onLongPressWifi = {
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Intent(Settings.Panel.ACTION_WIFI)
+                                } else {
+                                    Intent(Settings.ACTION_WIFI_SETTINGS)
+                                }
+                                startActivity(intent)
+                            },
                             onToggleData = {
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                                } else {
+                                    Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)
+                                }
+                                startActivity(intent)
+                            },
+                            onLongPressData = {
                                 startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
                             },
                             onToggleAirplane = {
                                 startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
                             },
                             onToggleBluetooth = {
+                                try {
+                                    val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                                    val adapter = bm.adapter
+                                    if (adapter != null) {
+                                        @Suppress("DEPRECATION")
+                                        if (adapter.isEnabled) adapter.disable() else adapter.enable()
+                                    } else {
+                                        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                    }
+                                } catch (_: Exception) {
+                                    startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                }
+                            },
+                            onLongPressBluetooth = {
                                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                             },
                             onToggleSound = {
                                 val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                                 try {
-                                    am.ringerMode = if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                                        AudioManager.RINGER_MODE_SILENT
+                                    if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                                        am.ringerMode = AudioManager.RINGER_MODE_SILENT
+                                        am.setStreamVolume(AudioManager.STREAM_RING, 0, 0)
                                     } else {
-                                        AudioManager.RINGER_MODE_NORMAL
+                                        am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                                        val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_RING)
+                                        am.setStreamVolume(AudioManager.STREAM_RING, maxVol, 0)
                                     }
                                 } catch (_: Exception) {
                                     startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
@@ -234,9 +269,12 @@ private fun HomeScreen(
     flashlightEnabled: Boolean,
     onToggleFlashlight: () -> Unit,
     onToggleWifi: () -> Unit,
+    onLongPressWifi: () -> Unit,
     onToggleData: () -> Unit,
+    onLongPressData: () -> Unit,
     onToggleAirplane: () -> Unit,
     onToggleBluetooth: () -> Unit,
+    onLongPressBluetooth: () -> Unit,
     onToggleSound: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenPhone: () -> Unit,
@@ -401,12 +439,12 @@ private fun HomeScreen(
                 .weight(0.09f),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", wifiOn, onToggleWifi, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.SwapVert, "Data", dataOn, onToggleData, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.VolumeUp, "Sound", soundOn, onToggleSound, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", wifiOn, onToggleWifi, onLongPressWifi, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.SwapVert, "Data", dataOn, onToggleData, onLongPressData, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, {}, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, onLongPressBluetooth, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, {}, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(Icons.Default.VolumeUp, "Sound", soundOn, onToggleSound, {}, Modifier.weight(1f).fillMaxHeight())
         }
 
         // 3. Live Notifications Box (scales proportionally)
@@ -527,17 +565,22 @@ private fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickToggleButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val activeColor = Color(0xFF00E676)
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick
+        ),
         color = if (active) activeColor.copy(alpha = 0.2f) else Color(0xFF121212),
         border = BorderStroke(2.dp, if (active) activeColor else Color.White),
         shape = RoundedCornerShape(10.dp)
