@@ -123,16 +123,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 flashlightEnabled = toggleTorch(!flashlightEnabled)
                             },
                             onToggleWifi = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    startActivity(Intent(Settings.Panel.ACTION_WIFI))
-                                } else {
-                                    @Suppress("DEPRECATION")
-                                    val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                                    @Suppress("DEPRECATION")
-                                    wm.isWifiEnabled = !wm.isWifiEnabled
-                                }
-                            },
-                            onLongPressWifi = {
                                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     Intent(Settings.Panel.ACTION_WIFI)
                                 } else {
@@ -140,20 +130,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 }
                                 startActivity(intent)
                             },
-                            onToggleData = {
-                                try {
-                                    val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        val method = tm.javaClass.getMethod("setDataEnabled", Boolean::class.javaPrimitiveType)
-                                        method.invoke(tm, !isMobileDataEnabled(this))
-                                    } else {
-                                        startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
-                                    }
-                                } catch (_: Exception) {
-                                    startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
-                                }
+                            onLongPressWifi = {
+                                startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
                             },
-                            onLongPressData = {
+                            onToggleData = {
                                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
                                 } else {
@@ -161,39 +141,25 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 }
                                 startActivity(intent)
                             },
+                            onLongPressData = {
+                                startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+                            },
                             onToggleAirplane = {
                                 startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
                             },
                             onToggleBluetooth = {
-                                try {
-                                    val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-                                    val adapter = bm.adapter
-                                    if (adapter != null) {
-                                        @Suppress("DEPRECATION")
-                                        if (adapter.isEnabled) adapter.disable() else adapter.enable()
-                                    } else {
-                                        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                                    }
-                                } catch (_: Exception) {
-                                    startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                                }
+                                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                             },
                             onLongPressBluetooth = {
                                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                             },
                             onToggleSound = {
-                                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                                try {
-                                    val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
-                                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_RING)
-                                    if (currentVol > 0) {
-                                        am.setStreamVolume(AudioManager.STREAM_RING, 0, AudioManager.FLAG_SHOW_UI)
-                                    } else {
-                                        am.setStreamVolume(AudioManager.STREAM_RING, maxVol, AudioManager.FLAG_SHOW_UI)
-                                    }
-                                } catch (_: Exception) {
-                                    startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Intent(Settings.Panel.ACTION_VOLUME)
+                                } else {
+                                    Intent(Settings.ACTION_SOUND_SETTINGS)
                                 }
+                                startActivity(intent)
                             },
                             onOpenNotificationSettings = {
                                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -453,7 +419,15 @@ private fun HomeScreen(
             QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, {}, Modifier.weight(1f).fillMaxHeight())
             QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, onLongPressBluetooth, Modifier.weight(1f).fillMaxHeight())
             QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, {}, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.VolumeUp, "Sound", soundOn, onToggleSound, {}, Modifier.weight(1f).fillMaxHeight())
+            QuickToggleButton(
+                icon = if (soundOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                label = "Sound",
+                active = soundOn,
+                onClick = onToggleSound,
+                onLongClick = {},
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                inactiveColor = Color(0xFFFF5252)
+            )
         }
 
         // 3. Live Notifications Box (scales proportionally)
@@ -582,23 +556,25 @@ private fun QuickToggleButton(
     active: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inactiveColor: Color = Color.White
 ) {
     val activeColor = Color(0xFF00E676)
+    val tintColor = if (active) activeColor else inactiveColor
     Surface(
         modifier = modifier.combinedClickable(
             onClick = onClick,
             onLongClick = onLongClick
         ),
         color = if (active) activeColor.copy(alpha = 0.2f) else Color(0xFF121212),
-        border = BorderStroke(2.dp, if (active) activeColor else Color.White),
+        border = BorderStroke(2.dp, tintColor),
         shape = RoundedCornerShape(10.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (active) activeColor else Color.White,
+                tint = tintColor,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -1021,7 +997,8 @@ private fun isBluetoothEnabled(context: Context): Boolean {
 private fun isSoundOn(context: Context): Boolean {
     return try {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.ringerMode == AudioManager.RINGER_MODE_NORMAL
+        am.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+            am.getStreamVolume(AudioManager.STREAM_RING) > 0
     } catch (_: Exception) {
         true
     }
