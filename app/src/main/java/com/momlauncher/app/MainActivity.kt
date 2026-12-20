@@ -460,19 +460,24 @@ private fun HomeScreen(
                         color = Color.White.copy(alpha = 0.7f)
                     )
                 } else {
-                    notifications.forEachIndexed { index, notif ->
-                        Text(
-                            text = "• ${notif.title}: ${notif.text}".trimEnd(':', ' '),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                onLaunchPackage(notif.packageName)
-                            }
-                        )
-                        if (index < notifications.lastIndex) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(notifications, key = { it.key }) { notif ->
+                            Text(
+                                text = "• ${notif.title}: ${notif.text}".trimEnd(':', ' '),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onLaunchPackage(notif.packageName)
+                                    }
+                            )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
                         }
                     }
@@ -830,6 +835,7 @@ private fun PhoneScreen(
             Button(
                 onClick = { tab = 0 },
                 modifier = Modifier.weight(1f).height(64.dp),
+                shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (tab == 0) Color.White else Color(0xFF121212),
                     contentColor = if (tab == 0) Color.Black else Color.White
@@ -840,6 +846,7 @@ private fun PhoneScreen(
             Button(
                 onClick = { tab = 1 },
                 modifier = Modifier.weight(1f).height(64.dp),
+                shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (tab == 1) Color.White else Color(0xFF121212),
                     contentColor = if (tab == 1) Color.Black else Color.White
@@ -850,6 +857,7 @@ private fun PhoneScreen(
             Button(
                 onClick = { tab = 2 },
                 modifier = Modifier.weight(1f).height(64.dp),
+                shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (tab == 2) Color.White else Color(0xFF121212),
                     contentColor = if (tab == 2) Color.Black else Color.White
