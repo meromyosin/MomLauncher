@@ -820,7 +820,7 @@ private fun PhoneScreen(
                                     shape = RoundedCornerShape(0.dp),
                                     border = BorderStroke(2.dp, Color.White)
                                 ) {
-                                    Text(digit, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(digit, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
