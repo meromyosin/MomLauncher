@@ -82,7 +82,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.momlauncher.app.ui.theme.MomLauncherTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -93,8 +95,46 @@ private enum class Screen {
 
 private data class AppEntry(
     val label: String,
-    val packageName: String
+    val packageName: String,
+    val icon: ImageBitmap? = null
 )
+
+private object AppCache {
+    @Volatile
+    var installedApps: List<AppEntry> = emptyList()
+    private val iconCache = mutableMapOf<String, ImageBitmap?>()
+
+    fun getIcon(context: Context, packageName: String): ImageBitmap? {
+        synchronized(iconCache) {
+            if (iconCache.containsKey(packageName)) return iconCache[packageName]
+        }
+        val bmp = loadAppIconBitmap(context, packageName)
+        synchronized(iconCache) {
+            iconCache[packageName] = bmp
+        }
+        return bmp
+    }
+
+    fun preloadAll(context: Context): List<AppEntry> {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val list = pm.queryIntentActivities(intent, 0)
+            .map { resolveInfo ->
+                val pkg = resolveInfo.activityInfo.packageName
+                AppEntry(
+                    label = resolveInfo.loadLabel(pm).toString(),
+                    packageName = pkg,
+                    icon = getIcon(context, pkg)
+                )
+            }
+            .filterNot { it.packageName == context.packageName }
+            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        installedApps = list
+        return list
+    }
+}
 
 private data class HomeTile(
     val label: String,
@@ -143,6 +183,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
 
         setContent {
+            LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) {
+                    if (AppCache.installedApps.isEmpty()) {
+                        AppCache.preloadAll(applicationContext)
+                    }
+                }
+            }
             var currentScreen by remember { mutableStateOf(Screen.HOME) }
             var flashlightEnabled by remember { mutableStateOf(false) }
 
@@ -603,7 +650,7 @@ private fun HomeScreen(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 val appIcon = remember(tile.packageName) {
-                                    tile.packageName?.let { loadAppIconBitmap(context, it) }
+                                    tile.packageName?.let { AppCache.getIcon(context, it) }
                                 }
                                 if (appIcon != null) {
                                     androidx.compose.foundation.Image(
@@ -1451,20 +1498,14 @@ private fun AllAppsScreen(
     onLaunchApp: (AppEntry) -> Unit
 ) {
     val context = LocalContext.current
-    val apps = remember {
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN, null).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        pm.queryIntentActivities(intent, 0)
-            .map { resolveInfo ->
-                AppEntry(
-                    label = resolveInfo.loadLabel(pm).toString(),
-                    packageName = resolveInfo.activityInfo.packageName
-                )
+    var apps by remember { mutableStateOf(AppCache.installedApps) }
+
+    LaunchedEffect(Unit) {
+        if (apps.isEmpty()) {
+            apps = withContext(Dispatchers.IO) {
+                AppCache.preloadAll(context.applicationContext)
             }
-            .filterNot { it.packageName == context.packageName }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        }
     }
 
     Column(
@@ -1507,8 +1548,8 @@ private fun AllAppsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val appIcon = remember(app.packageName) {
-                            loadAppIconBitmap(context, app.packageName)
+                        val appIcon = app.icon ?: remember(app.packageName) {
+                            AppCache.getIcon(context, app.packageName)
                         }
                         if (appIcon != null) {
                             androidx.compose.foundation.Image(
