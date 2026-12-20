@@ -407,34 +407,11 @@ private fun HomeScreen(
             }
         }
 
-        // 2. Quick Toggles Row (6 icons with live status colors)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.09f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            QuickToggleButton(Icons.Default.Wifi, "Wi-Fi", wifiOn, onToggleWifi, onLongPressWifi, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.SwapVert, "Data", dataOn, onToggleData, onLongPressData, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.AirplanemodeActive, "Flight", airplaneOn, onToggleAirplane, {}, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.Bluetooth, "BT", btOn, onToggleBluetooth, onLongPressBluetooth, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(Icons.Default.FlashlightOn, "Torch", flashlightEnabled, onToggleFlashlight, {}, Modifier.weight(1f).fillMaxHeight())
-            QuickToggleButton(
-                icon = if (soundOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
-                label = "Sound",
-                active = soundOn,
-                onClick = onToggleSound,
-                onLongClick = {},
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                inactiveColor = Color(0xFFFF5252)
-            )
-        }
-
-        // 3. Live Notifications Box (scales proportionally)
+        // 2. Live Notifications Box (scales proportionally)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.24f)
+                .weight(0.27f)
                 .clickable {
                     if (!notifAccessGranted) onOpenNotificationSettings()
                 },
@@ -483,11 +460,11 @@ private fun HomeScreen(
             }
         }
 
-        // 4. 3x3 App Grid (fills remaining space evenly)
+        // 3. 3x3 App Grid (fills remaining space evenly)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.46f),
+                .weight(0.52f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             tiles.chunked(3).forEach { rowTiles ->
