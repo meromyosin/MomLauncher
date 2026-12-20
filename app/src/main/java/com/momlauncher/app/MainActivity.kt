@@ -430,7 +430,7 @@ private fun HomeScreen(
         HomeTile("Camera", Icons.Default.CameraAlt, null, onOpenCamera),
         HomeTile("Msgs", Icons.Default.Message, null, onOpenMessages),
         HomeTile("WhatsApp", Icons.Default.Chat, "com.whatsapp") { onLaunchPackage("com.whatsapp") },
-        HomeTile("Photos", Icons.Default.Photo, "com.google.android.apps.photos") { onLaunchPackage("com.google.android.apps.photos") },
+        HomeTile("Photos", Icons.Default.Photo, "app.morphe.android.apps.photos") { onLaunchPackage("app.morphe.android.apps.photos") },
         HomeTile("Facebook", Icons.Default.ThumbUp, "com.facebook.katana") { onLaunchPackage("com.facebook.katana") },
         HomeTile("GPay", Icons.Default.AccountBalanceWallet, "com.google.android.apps.nbu.paisa.user") { onLaunchPackage("com.google.android.apps.nbu.paisa.user") },
         HomeTile("Insta", Icons.Default.PhotoCamera, "com.instagram.android") { onLaunchPackage("com.instagram.android") },
@@ -1596,38 +1596,44 @@ private fun AllAppsScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(apps, key = { it.packageName }) { app ->
-                OutlinedButton(
-                    onClick = { onLaunchApp(app) },
+            items(apps, key = { it.packageName }, contentType = { "app" }) { app ->
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(84.dp),
+                        .height(84.dp)
+                        .clickable { onLaunchApp(app) },
                     shape = RoundedCornerShape(0.dp),
-                    border = BorderStroke(2.dp, Color.White),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
+                    color = Color(0xFF121212),
+                    border = BorderStroke(2.dp, Color.White)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val appIcon = app.icon ?: remember(app.packageName) {
-                            AppCache.getIcon(context, app.packageName)
-                        }
-                        if (appIcon != null) {
+                        if (app.icon != null) {
                             androidx.compose.foundation.Image(
-                                bitmap = appIcon,
+                                bitmap = app.icon,
                                 contentDescription = app.label,
                                 modifier = Modifier.size(40.dp)
                             )
                         } else {
-                            Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(40.dp))
+                            Icon(
+                                Icons.Default.Android,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp)
+                            )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        AutoFitSingleLineText(
+                        Text(
                             text = app.label,
-                            maxFontSize = 28.sp,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Start
                         )
                     }
