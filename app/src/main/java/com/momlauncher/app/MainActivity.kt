@@ -651,6 +651,7 @@ private data class ContactEntry(
     val number: String
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhoneScreen(
     onBack: () -> Unit,
