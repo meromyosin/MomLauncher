@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -1161,6 +1162,27 @@ private fun CameraScreen(onBack: () -> Unit) {
     val recorder = remember { Recorder.Builder().build() }
     val videoCapture = remember { VideoCapture.withOutput(recorder) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var recordingSeconds by remember { mutableStateOf(0) }
+    var shutterFlash by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeRecording) {
+        if (activeRecording == null) {
+            recordingSeconds = 0
+        } else {
+            recordingSeconds = 0
+            while (activeRecording != null) {
+                delay(1_000L)
+                recordingSeconds += 1
+            }
+        }
+    }
+
+    LaunchedEffect(shutterFlash) {
+        if (shutterFlash) {
+            delay(150L)
+            shutterFlash = false
+        }
+    }
 
     LaunchedEffect(hasCameraPerm, frontCamera) {
         if (!hasCameraPerm) return@LaunchedEffect
@@ -1209,13 +1231,18 @@ private fun CameraScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
             }
+            val flashColor = if (flashOn) Color(0xFF00E676) else Color(0xFFFF5252)
             OutlinedButton(
                 onClick = { flashOn = !flashOn },
                 modifier = Modifier.weight(1f).height(56.dp),
                 shape = RoundedCornerShape(0.dp),
-                border = BorderStroke(2.dp, Color.White)
+                border = BorderStroke(2.dp, flashColor),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = flashColor.copy(alpha = 0.2f),
+                    contentColor = flashColor
+                )
             ) {
-                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = flashColor, maxLines = 1)
             }
             OutlinedButton(
                 onClick = { frontCamera = !frontCamera },
@@ -1232,14 +1259,47 @@ private fun CameraScreen(onBack: () -> Unit) {
                 .fillMaxWidth()
                 .weight(1f),
             color = Color(0xFF111111),
-            border = BorderStroke(2.dp, Color.White),
+            border = BorderStroke(
+                width = if (activeRecording != null) 4.dp else 2.dp,
+                color = if (activeRecording != null) Color(0xFFFF5252) else Color.White
+            ),
             shape = RoundedCornerShape(0.dp)
         ) {
-            if (hasCameraPerm) {
-                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("Camera permission needed", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (hasCameraPerm) {
+                    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Camera permission needed", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+
+                if (activeRecording != null) {
+                    val mins = recordingSeconds / 60
+                    val secs = recordingSeconds % 60
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp),
+                        color = Color(0xFFD32F2F),
+                        shape = RoundedCornerShape(0.dp)
+                    ) {
+                        Text(
+                            text = String.format(Locale.getDefault(), "● REC %02d:%02d", mins, secs),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                if (shutterFlash) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = 0.75f))
+                    )
                 }
             }
         }
@@ -1288,6 +1348,7 @@ private fun CameraScreen(onBack: () -> Unit) {
             Button(
                 onClick = {
                     if (!hasCameraPerm) return@Button
+                    shutterFlash = true
                     val name = "IMG_${System.currentTimeMillis()}.jpg"
                     val cv = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
