@@ -63,7 +63,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,6 +95,7 @@ private data class AppEntry(
 private data class HomeTile(
     val label: String,
     val icon: ImageVector,
+    val packageName: String? = null,
     val onClick: () -> Unit
 )
 
@@ -119,6 +123,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         val neededPermissions = arrayOf(
             Manifest.permission.CALL_PHONE,
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.READ_CONTACTS,
@@ -331,15 +337,15 @@ private fun HomeScreen(
     }
 
     val tiles = listOf(
-        HomeTile("Phone", Icons.Default.Call, onOpenPhone),
-        HomeTile("Camera", Icons.Default.CameraAlt, onOpenCamera),
-        HomeTile("Msgs", Icons.Default.Message, onOpenMessages),
-        HomeTile("WhatsApp", Icons.Default.Chat) { onLaunchPackage("com.whatsapp") },
-        HomeTile("Photos", Icons.Default.Photo) { onLaunchPackage("com.google.android.apps.photos") },
-        HomeTile("Facebook", Icons.Default.ThumbUp) { onLaunchPackage("com.facebook.katana") },
-        HomeTile("GPay", Icons.Default.AccountBalanceWallet) { onLaunchPackage("com.google.android.apps.nbu.paisa.user") },
-        HomeTile("Insta", Icons.Default.PhotoCamera) { onLaunchPackage("com.instagram.android") },
-        HomeTile("JK MPAY", Icons.Default.AccountBalance) { onLaunchPackage("com.jkb.mpay") }
+        HomeTile("Phone", Icons.Default.Call, null, onOpenPhone),
+        HomeTile("Camera", Icons.Default.CameraAlt, null, onOpenCamera),
+        HomeTile("Msgs", Icons.Default.Message, null, onOpenMessages),
+        HomeTile("WhatsApp", Icons.Default.Chat, "com.whatsapp") { onLaunchPackage("com.whatsapp") },
+        HomeTile("Photos", Icons.Default.Photo, "com.google.android.apps.photos") { onLaunchPackage("com.google.android.apps.photos") },
+        HomeTile("Facebook", Icons.Default.ThumbUp, "com.facebook.katana") { onLaunchPackage("com.facebook.katana") },
+        HomeTile("GPay", Icons.Default.AccountBalanceWallet, "com.google.android.apps.nbu.paisa.user") { onLaunchPackage("com.google.android.apps.nbu.paisa.user") },
+        HomeTile("Insta", Icons.Default.PhotoCamera, "com.instagram.android") { onLaunchPackage("com.instagram.android") },
+        HomeTile("JK MPAY", Icons.Default.AccountBalance, "com.jkb.mpay") { onLaunchPackage("com.jkb.mpay") }
     )
 
     val batteryColor = if (battery.isCharging) Color(0xFF00E676) else Color.White
@@ -548,11 +554,22 @@ private fun HomeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(30.dp))
+                                val appIcon = remember(tile.packageName) {
+                                    tile.packageName?.let { loadAppIconBitmap(context, it) }
+                                }
+                                if (appIcon != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = appIcon,
+                                        contentDescription = tile.label,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                } else {
+                                    Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(34.dp))
+                                }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = tile.label,
-                                    fontSize = 20.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -710,35 +727,35 @@ private fun PhoneScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                entry.displayName,
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = color,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                entry.timeLabel,
-                                                fontSize = 15.sp,
-                                                color = color.copy(alpha = 0.85f)
-                                            )
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = if (entry.typeLabel == "Outgoing") {
-                                                    Icons.Default.ArrowUpward
-                                                } else {
-                                                    Icons.Default.ArrowDownward
-                                                },
-                                                contentDescription = entry.typeLabel,
-                                                tint = color,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
-                                        }
+                                        Text(
+                                            entry.displayName,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = color,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            entry.timeLabel,
+                                            fontSize = 14.sp,
+                                            color = color.copy(alpha = 0.85f),
+                                            maxLines = 1
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = if (entry.typeLabel == "Outgoing") {
+                                                Icons.Default.ArrowUpward
+                                            } else {
+                                                Icons.Default.ArrowDownward
+                                            },
+                                            contentDescription = entry.typeLabel,
+                                            tint = color,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
                                     }
                                 }
                             }
@@ -875,7 +892,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 0) Color.Black else Color.White
                 )
             ) {
-                Text("Log", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Log", fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             Button(
                 onClick = { tab = 1 },
@@ -886,7 +903,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 1) Color.Black else Color.White
                 )
             ) {
-                Text("KEYPAD", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("KEYPAD", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             Button(
                 onClick = { tab = 2 },
@@ -897,7 +914,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 2) Color.Black else Color.White
                 )
             ) {
-                Text("CONTACT", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("CONTACT", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1556,6 +1573,15 @@ private fun loadSmsMessages(context: Context): List<SmsEntry> {
         }
     } catch (_: Exception) { }
     return list
+}
+
+private fun loadAppIconBitmap(context: Context, packageName: String): ImageBitmap? {
+    return try {
+        val drawable = context.packageManager.getApplicationIcon(packageName)
+        drawable.toBitmap(width = 96, height = 96).asImageBitmap()
+    } catch (_: Exception) {
+        null
+    }
 }
 
 private fun isNotificationServiceEnabled(context: Context): Boolean {
