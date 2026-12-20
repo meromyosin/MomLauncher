@@ -54,8 +54,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -68,9 +70,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -285,6 +289,39 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
+private fun AutoFitSingleLineText(
+    text: String,
+    maxFontSize: TextUnit,
+    minFontSize: TextUnit = 12.sp,
+    color: Color = Color.White,
+    fontWeight: FontWeight = FontWeight.Bold,
+    textAlign: TextAlign? = null,
+    modifier: Modifier = Modifier
+) {
+    var fontSize by remember(text, maxFontSize) { mutableStateOf(maxFontSize) }
+    var readyToDraw by remember(text, maxFontSize) { mutableStateOf(false) }
+
+    Text(
+        text = text,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        color = if (readyToDraw) color else Color.Transparent,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = modifier,
+        onTextLayout = { result ->
+            if (result.hasVisualOverflow && fontSize.value > minFontSize.value) {
+                fontSize = (fontSize.value - 1f).coerceAtLeast(minFontSize.value).sp
+            } else {
+                readyToDraw = true
+            }
+        }
+    )
+}
+
+@Composable
 private fun HomeScreen(
     flashlightEnabled: Boolean,
     onToggleFlashlight: () -> Unit,
@@ -370,23 +407,19 @@ private fun HomeScreen(
                 shape = RoundedCornerShape(0.dp)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
+                    AutoFitSingleLineText(
                         text = timeText,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
+                        maxFontSize = 42.sp,
+                        color = Color.White
                     )
-                    Text(
+                    AutoFitSingleLineText(
                         text = dateText,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
+                        maxFontSize = 24.sp,
+                        color = Color.White.copy(alpha = 0.85f)
                     )
                 }
             }
@@ -398,7 +431,7 @@ private fun HomeScreen(
                 shape = RoundedCornerShape(0.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -406,15 +439,13 @@ private fun HomeScreen(
                         imageVector = if (battery.isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                         contentDescription = null,
                         tint = batteryColor,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        "${battery.percent}%",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = batteryColor,
-                        maxLines = 1
+                    AutoFitSingleLineText(
+                        text = "${battery.percent}%",
+                        maxFontSize = 36.sp,
+                        color = batteryColor
                     )
                 }
             }
@@ -434,16 +465,13 @@ private fun HomeScreen(
                             Icons.Default.SignalCellularAlt,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            sims.first,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        AutoFitSingleLineText(
+                            text = sims.first,
+                            maxFontSize = 24.sp,
+                            color = Color.White
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -451,16 +479,13 @@ private fun HomeScreen(
                             Icons.Default.SignalCellularAlt,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            sims.second,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        AutoFitSingleLineText(
+                            text = sims.second,
+                            maxFontSize = 24.sp,
+                            color = Color.White
                         )
                     }
                 }
@@ -488,14 +513,14 @@ private fun HomeScreen(
                 if (!notifAccessGranted) {
                     Text(
                         "Tap here to allow Notification Access",
-                        fontSize = 18.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 } else if (notifications.isEmpty()) {
                     Text(
                         "No new notifications",
-                        fontSize = 18.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.7f)
                     )
@@ -567,13 +592,10 @@ private fun HomeScreen(
                                     Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(46.dp))
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(
+                                AutoFitSingleLineText(
                                     text = tile.label,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxFontSize = 30.sp,
+                                    color = Color.White
                                 )
                             }
                         }
@@ -596,7 +618,7 @@ private fun HomeScreen(
         ) {
             Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("ALL APPS", fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("ALL APPS", fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -695,8 +717,9 @@ private fun PhoneScreen(
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text("Search Contacts", fontSize = 18.sp) },
-                trailingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                textStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                placeholder = { Text("Search Contacts", fontSize = 22.sp) },
+                trailingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(28.dp)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -800,14 +823,11 @@ private fun PhoneScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        AutoFitSingleLineText(
                             text = keypadInput.ifEmpty { "Enter Number" },
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
+                            maxFontSize = 44.sp,
                             color = Color.White,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            modifier = Modifier.weight(1f)
                         )
                         if (keypadInput.isNotEmpty()) {
                             IconButton(onClick = { keypadInput = keypadInput.dropLast(1) }) {
@@ -852,7 +872,7 @@ private fun PhoneScreen(
                     ) {
                         Icon(Icons.Default.Call, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("CALL", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("CALL", fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -922,7 +942,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 0) Color.Black else Color.White
                 )
             ) {
-                Text("Log", fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                AutoFitSingleLineText("Log", maxFontSize = 26.sp, color = if (tab == 0) Color.Black else Color.White)
             }
             Button(
                 onClick = { tab = 1 },
@@ -933,7 +953,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 1) Color.Black else Color.White
                 )
             ) {
-                Text("KEYPAD", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                AutoFitSingleLineText("KEYPAD", maxFontSize = 26.sp, color = if (tab == 1) Color.Black else Color.White)
             }
             Button(
                 onClick = { tab = 2 },
@@ -944,7 +964,7 @@ private fun PhoneScreen(
                     contentColor = if (tab == 2) Color.Black else Color.White
                 )
             ) {
-                Text("CONTACT", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                AutoFitSingleLineText("CONTACT", maxFontSize = 26.sp, color = if (tab == 2) Color.Black else Color.White)
             }
         }
     }
@@ -1125,7 +1145,7 @@ private fun CameraScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(0.dp),
                 border = BorderStroke(2.dp, Color.White)
             ) {
-                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (flashOn) "Flash ON" else "Flash OFF", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
             }
             OutlinedButton(
                 onClick = { frontCamera = !frontCamera },
@@ -1133,7 +1153,7 @@ private fun CameraScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(0.dp),
                 border = BorderStroke(2.dp, Color.White)
             ) {
-                Text(if (frontCamera) "Front" else "Back", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (frontCamera) "Front" else "Back", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
             }
         }
 
@@ -1190,7 +1210,7 @@ private fun CameraScreen(onBack: () -> Unit) {
             ) {
                 Text(
                     if (activeRecording != null) "STOP" else "VIDEO",
-                    fontSize = 22.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -1226,7 +1246,7 @@ private fun CameraScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2))
             ) {
-                Text("PHOTO", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("PHOTO", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }
@@ -1273,7 +1293,7 @@ private fun MessagesScreen(
             ) {
                 Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(26.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Back to Messages", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Back to Messages", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
 
             Surface(
@@ -1287,12 +1307,13 @@ private fun MessagesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         currentMsg.address,
-                        fontSize = 32.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
@@ -1300,16 +1321,16 @@ private fun MessagesScreen(
                     )
                     Text(
                         currentMsg.timeLabel,
-                        fontSize = 20.sp,
+                        fontSize = 22.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
                     Text(
                         currentMsg.body,
-                        fontSize = 36.sp,
+                        fontSize = 38.sp,
                         color = Color.White,
-                        lineHeight = 44.sp
+                        lineHeight = 46.sp
                     )
                 }
             }
@@ -1334,8 +1355,9 @@ private fun MessagesScreen(
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text("Search Messages", fontSize = 18.sp) },
-                trailingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                textStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                placeholder = { Text("Search Messages", fontSize = 22.sp) },
+                trailingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(28.dp)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -1437,7 +1459,7 @@ private fun AllAppsScreen(
         ) {
             Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Back to Home", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Back to Home", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1452,7 +1474,7 @@ private fun AllAppsScreen(
                     onClick = { onLaunchApp(app) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(72.dp),
+                        .height(84.dp),
                     shape = RoundedCornerShape(0.dp),
                     border = BorderStroke(2.dp, Color.White),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
@@ -1469,18 +1491,16 @@ private fun AllAppsScreen(
                             androidx.compose.foundation.Image(
                                 bitmap = appIcon,
                                 contentDescription = app.label,
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                         } else {
-                            Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(34.dp))
+                            Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(40.dp))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        AutoFitSingleLineText(
                             text = app.label,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxFontSize = 28.sp,
+                            color = Color.White,
                             textAlign = TextAlign.Start
                         )
                     }
