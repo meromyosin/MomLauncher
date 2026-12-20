@@ -330,7 +330,7 @@ private fun HomeScreen(
     }
 
     val timeText = remember(now) {
-        SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)
+        SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
     }
     val dateText = remember(now) {
         SimpleDateFormat("dMMM", Locale.getDefault()).format(now)
@@ -639,7 +639,9 @@ private data class CallLogEntry(
     val displayName: String,
     val number: String,
     val typeLabel: String,
-    val timeLabel: String,
+    val timeOnly: String,
+    val dateOnly: String,
+    val fullDateTime: String,
     val isMissed: Boolean
 )
 
@@ -658,6 +660,8 @@ private fun PhoneScreen(
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(0) }
     var keypadInput by remember { mutableStateOf("") }
+    var selectedCallLog by remember { mutableStateOf<CallLogEntry?>(null) }
+    var selectedContact by remember { mutableStateOf<ContactEntry?>(null) }
 
     val callLogs = remember(tab, search) {
         loadCallLogs(context).filter {
@@ -721,9 +725,12 @@ private fun PhoneScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(rowHeight)
-                                            .clickable {
-                                                if (entry.number.isNotBlank()) onDial(entry.number)
-                                            },
+                                            .combinedClickable(
+                                                onClick = {
+                                                    if (entry.number.isNotBlank()) onDial(entry.number)
+                                                },
+                                                onLongClick = { selectedCallLog = entry }
+                                            ),
                                         color = Color(0xFF121212),
                                         border = BorderStroke(1.5.dp, color),
                                         shape = RoundedCornerShape(0.dp)
@@ -745,12 +752,21 @@ private fun PhoneScreen(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                entry.timeLabel,
-                                                fontSize = 18.sp,
-                                                color = color.copy(alpha = 0.85f),
-                                                maxLines = 1
-                                            )
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(
+                                                    entry.timeOnly,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = color.copy(alpha = 0.9f),
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    entry.dateOnly,
+                                                    fontSize = 13.sp,
+                                                    color = color.copy(alpha = 0.75f),
+                                                    maxLines = 1
+                                                )
+                                            }
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Icon(
                                                 imageVector = if (entry.typeLabel == "Outgoing") {
@@ -851,7 +867,10 @@ private fun PhoneScreen(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onDial(contact.number) },
+                                        .combinedClickable(
+                                            onClick = { onDial(contact.number) },
+                                            onLongClick = { selectedContact = contact }
+                                        ),
                                     color = Color(0xFF121212),
                                     border = BorderStroke(1.5.dp, Color.White),
                                     shape = RoundedCornerShape(0.dp)
@@ -927,6 +946,68 @@ private fun PhoneScreen(
                 Text("CONTACT", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
+    }
+
+    selectedCallLog?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { selectedCallLog = null },
+            containerColor = Color(0xFF121212),
+            title = {
+                Text(entry.displayName, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Number: ${entry.number.ifBlank { "Unknown" }}", fontSize = 20.sp, color = Color.White)
+                    Text("Type: ${entry.typeLabel}", fontSize = 20.sp, color = Color.White)
+                    Text("When: ${entry.fullDateTime}", fontSize = 20.sp, color = Color.White)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedCallLog = null
+                        if (entry.number.isNotBlank()) onDial(entry.number)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                ) {
+                    Text("CALL", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedCallLog = null }) {
+                    Text("Close", fontSize = 18.sp, color = Color.White)
+                }
+            }
+        )
+    }
+
+    selectedContact?.let { contact ->
+        AlertDialog(
+            onDismissRequest = { selectedContact = null },
+            containerColor = Color(0xFF121212),
+            title = {
+                Text(contact.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            },
+            text = {
+                Text("Number: ${contact.number}", fontSize = 22.sp, color = Color.White)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedContact = null
+                        onDial(contact.number)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                ) {
+                    Text("CALL", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedContact = null }) {
+                    Text("Close", fontSize = 18.sp, color = Color.White)
+                }
+            }
+        )
     }
 }
 
@@ -1380,7 +1461,18 @@ private fun AllAppsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(28.dp))
+                        val appIcon = remember(app.packageName) {
+                            loadAppIconBitmap(context, app.packageName)
+                        }
+                        if (appIcon != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = appIcon,
+                                contentDescription = app.label,
+                                modifier = Modifier.size(34.dp)
+                            )
+                        } else {
+                            Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(34.dp))
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = app.label,
@@ -1476,7 +1568,9 @@ private fun loadCallLogs(context: Context): List<CallLogEntry> {
         return emptyList()
     }
     val list = mutableListOf<CallLogEntry>()
-    val timeFmt = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault())
+    val timeOnlyFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val dateOnlyFmt = SimpleDateFormat("dMMM", Locale.getDefault())
+    val fullFmt = SimpleDateFormat("h:mm a, d MMM yyyy", Locale.getDefault())
     try {
         val cursor = context.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
@@ -1498,6 +1592,7 @@ private fun loadCallLogs(context: Context): List<CallLogEntry> {
                 val number = it.getString(2).orEmpty()
                 val type = it.getInt(3)
                 val dateMs = it.getLong(4)
+                val dateObj = Date(dateMs)
                 val typeLabel = when (type) {
                     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
                     CallLog.Calls.MISSED_TYPE -> "Missed"
@@ -1509,7 +1604,9 @@ private fun loadCallLogs(context: Context): List<CallLogEntry> {
                         displayName = name ?: number.ifBlank { "Unknown" },
                         number = number,
                         typeLabel = typeLabel,
-                        timeLabel = timeFmt.format(Date(dateMs)),
+                        timeOnly = timeOnlyFmt.format(dateObj),
+                        dateOnly = dateOnlyFmt.format(dateObj),
+                        fullDateTime = fullFmt.format(dateObj),
                         isMissed = type == CallLog.Calls.MISSED_TYPE
                     )
                 )
