@@ -709,53 +709,62 @@ private fun PhoneScreen(
                             color = Color.White
                         )
                     } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(callLogs, key = { it.id }) { entry ->
-                                val color = if (entry.isMissed) Color(0xFFFF5252) else Color.White
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            if (entry.number.isNotBlank()) onDial(entry.number)
-                                        },
-                                    color = Color(0xFF121212),
-                                    border = BorderStroke(1.5.dp, color),
-                                    shape = RoundedCornerShape(0.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            entry.displayName,
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = color,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            entry.timeLabel,
-                                            fontSize = 14.sp,
-                                            color = color.copy(alpha = 0.85f),
-                                            maxLines = 1
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = if (entry.typeLabel == "Outgoing") {
-                                                Icons.Default.ArrowUpward
-                                            } else {
-                                                Icons.Default.ArrowDownward
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val rowHeight = ((maxHeight - 50.dp) / 6).coerceAtLeast(56.dp)
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(callLogs, key = { it.id }) { entry ->
+                                    val color = if (entry.isMissed) Color(0xFFFF5252) else Color.White
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(rowHeight)
+                                            .clickable {
+                                                if (entry.number.isNotBlank()) onDial(entry.number)
                                             },
-                                            contentDescription = entry.typeLabel,
-                                            tint = color,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
+                                        color = Color(0xFF121212),
+                                        border = BorderStroke(1.5.dp, color),
+                                        shape = RoundedCornerShape(0.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                entry.displayName,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = color,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                entry.timeLabel,
+                                                fontSize = 14.sp,
+                                                color = color.copy(alpha = 0.85f),
+                                                maxLines = 1
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = if (entry.typeLabel == "Outgoing") {
+                                                    Icons.Default.ArrowUpward
+                                                } else {
+                                                    Icons.Default.ArrowDownward
+                                                },
+                                                contentDescription = entry.typeLabel,
+                                                tint = color,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Icon(Icons.Default.Call, contentDescription = "Call", tint = color)
+                                        }
                                     }
                                 }
                             }
@@ -970,7 +979,11 @@ private fun CameraScreen(onBack: () -> Unit) {
         }
     }
 
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+        }
+    }
     val imageCapture = remember { ImageCapture.Builder().build() }
     val recorder = remember { Recorder.Builder().build() }
     val videoCapture = remember { VideoCapture.withOutput(recorder) }
