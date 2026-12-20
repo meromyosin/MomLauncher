@@ -345,7 +345,7 @@ private fun HomeScreen(
         HomeTile("Facebook", Icons.Default.ThumbUp, "com.facebook.katana") { onLaunchPackage("com.facebook.katana") },
         HomeTile("GPay", Icons.Default.AccountBalanceWallet, "com.google.android.apps.nbu.paisa.user") { onLaunchPackage("com.google.android.apps.nbu.paisa.user") },
         HomeTile("Insta", Icons.Default.PhotoCamera, "com.instagram.android") { onLaunchPackage("com.instagram.android") },
-        HomeTile("JK MPAY", Icons.Default.AccountBalance, "com.jkb.mpay") { onLaunchPackage("com.jkb.mpay") }
+        HomeTile("JK MPAY", Icons.Default.AccountBalance, "com.lcode.jkbmpay") { onLaunchPackage("com.lcode.jkbmpay") }
     )
 
     val batteryColor = if (battery.isCharging) Color(0xFF00E676) else Color.White
@@ -506,7 +506,7 @@ private fun HomeScreen(
                     ) {
                         items(notifications, key = { it.key }) { notif ->
                             Text(
-                                text = "• ${notif.title}: ${notif.text}".trimEnd(':', ' '),
+                                text = "• ${notif.text.ifBlank { notif.title }}",
                                 fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -561,15 +561,15 @@ private fun HomeScreen(
                                     androidx.compose.foundation.Image(
                                         bitmap = appIcon,
                                         contentDescription = tile.label,
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                 } else {
-                                    Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(34.dp))
+                                    Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(46.dp))
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = tile.label,
-                                    fontSize = 22.sp,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
